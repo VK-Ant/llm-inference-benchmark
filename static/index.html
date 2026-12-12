@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLM Inference Benchmark</title>
+<style>
+:root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#e8edf5;background:#0b1020;
+ --ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--off:#64748b;
+ --c-ollama:#38bdf8;--c-vllm:#f97316;--c-sglang:#a78bfa;--c-llm-d:#34d399}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:1400px;margin:auto;padding:26px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}
+h1{font-size:25px;margin:0 0 5px}h3{margin:0 0 4px}.muted{color:#94a3b8;font-size:13px}
+.pill{border:1px solid #334155;border-radius:20px;padding:7px 12px;font-size:12px}
+.card{background:#131c30;border:1px solid #26334b;border-radius:14px;padding:17px}
+.engines{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.engine{border-top:3px solid var(--c)}.engine .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.engine .name{font-weight:700;font-size:16px}
+.badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:12px;white-space:nowrap}
+.b-connected{background:#14532d;color:var(--ok)}.b-model_missing{background:#713f12;color:var(--warn)}
+.b-failed{background:#7f1d1d;color:var(--bad)}.b-disabled{background:#1e293b;color:var(--off)}.b-checking{background:#1e293b;color:#94a3b8}
+.engine .kv{font-size:12px;color:#9aa9bd;margin-top:8px;word-break:break-all}.engine .kv b{color:#cbd5e1;font-weight:600}
+.engine .err{font-size:12px;color:var(--bad);margin-top:6px;min-height:15px}
+.engine input[type=text]{margin-top:6px;padding:7px;font-size:12px}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:#cbd5e1}
+.row label{margin:0;display:flex;align-items:center;gap:6px;color:#cbd5e1}
+.row input{width:auto}
+.layout{display:grid;grid-template-columns:350px 1fr;gap:16px;margin-top:16px}
+label{display:block;font-size:12px;color:#a9b6c9;margin:12px 0 6px}
+input,textarea{width:100%;background:#0c1426;border:1px solid #334155;color:#edf2f7;border-radius:8px;padding:10px;font:inherit}
+textarea{min-height:90px;resize:vertical}
+button{border:0;border-radius:8px;background:#f97316;color:#111827;padding:10px 14px;font-weight:700;cursor:pointer;margin-top:14px}
+button.secondary{background:#334155;color:#f8fafc;margin-left:6px}button.small{padding:5px 10px;margin:0;font-size:12px}
+button:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+th,td{text-align:left;padding:9px;border-bottom:1px solid #28364f}th{color:#9aa9bd;font-weight:600}
+td.best{color:var(--ok);font-weight:700}.scroll{overflow:auto}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--c)}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:12px}
+.guide{margin-top:16px}.guide summary{cursor:pointer;font-weight:700;font-size:14px}
+.guide .in{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.guide .in label{margin:0 0 4px}
+.cmd{position:relative;background:#0a1222;border:1px solid #26334b;border-radius:8px;padding:10px 64px 10px 10px;font:12px ui-monospace,monospace;color:#b9c7d9;margin:6px 0 12px;white-space:pre-wrap;word-break:break-all}
+.cmd button{position:absolute;top:6px;right:6px;padding:3px 8px;margin:0;font-size:11px}
+.guide h5{margin:14px 0 2px;font-size:13px;color:#e2e8f0}.guide p,.guide li{font-size:12px;color:#9aa9bd;line-height:1.55;margin:4px 0}
+.guide .warn{color:#fbbf24}
+table.gl{font-size:12px}table.gl td{vertical-align:top;color:#b9c7d9}table.gl td:first-child{color:#e2e8f0;font-weight:600;white-space:nowrap}
+.gl .dir{white-space:nowrap}.up{color:var(--ok)}.down{color:#38bdf8}
+@media(max-width:700px){.guide .in{grid-template-columns:1fr}}
+.info-btn{width:20px;height:20px;border-radius:50%;border:1px solid #475569;background:transparent;color:#94a3b8;font-size:12px;font-weight:700;padding:0;margin:0 0 0 8px;cursor:pointer;line-height:1}
+.info-btn:hover{color:#fff;border-color:#94a3b8}
+.infotext{font-size:12px;color:#cbd5e1;background:#0c1426;border:1px solid #334155;border-radius:8px;padding:10px;margin-top:10px;line-height:1.5}
+.infotext b{color:#fff}.infotext .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:8px;background:#1e293b;color:#94a3b8;margin-left:4px}
+.engine select{width:100%;background:#0c1426;border:1px solid #334155;color:#edf2f7;border-radius:8px;padding:7px;font:inherit;font-size:12px;margin-top:6px}
+.hint2{font-size:11px;color:#64748b;margin-top:4px}
+th[title]{text-decoration:underline dotted #64748b;text-underline-offset:3px;cursor:help}
+.sub2{font-size:11px;color:#64748b;margin-top:2px;font-weight:400}.sub{margin:16px 0 0;font-size:13px;color:#cbd5e1}.chart h4{margin:0 0 8px;font-size:13px;color:#cbd5e1}.chart .hint{color:#64748b;font-weight:400}
+.bar-row{display:grid;grid-template-columns:70px 1fr 70px;gap:8px;align-items:center;margin:6px 0;font-size:12px}
+.track{height:14px;background:#1c2942;border-radius:7px;overflow:hidden}.track i{display:block;height:100%;background:var(--c);width:0;transition:width .3s}
+.bar{height:6px;background:#25334b;border-radius:9px;overflow:hidden;margin-top:4px}.bar>i{display:block;height:100%;background:#f97316;width:0}
+.log{height:150px;overflow:auto;font:12px ui-monospace,monospace;color:#b9c7d9;background:#0a1222;padding:10px;border-radius:8px;white-space:pre-wrap}
+.warnbox{background:#1c1a0e;border:1px solid #713f12;color:var(--warn);border-radius:8px;padding:9px;font-size:12px;margin-top:10px;display:none}
+@media(max-width:1000px){.engines{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
+@media(max-width:560px){.engines,.charts{grid-template-columns:1fr}.wrap{padding:14px}header{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body><div class="wrap">
+<header><div><h1>LLM Inference Benchmark</h1><div class="muted">Compare Ollama, vLLM, SGLang and llm-d on your own hardware</div></div>
+<div class="pill" id="status">Connecting...</div></header>
+
+<section>
+ <div class="row" style="margin:0 0 10px"><h3>Engines</h3><button class="small secondary" id="recheck">Check connections</button></div>
+ <div class="engines" id="engines"></div>
+</section>
+
+<details class="card guide" id="modelGuide"><summary>Test another model (Nemotron, Llama, Gemma, ...)</summary>
+<p>Type the model names and copy the commands. Use the <b>same model on every engine</b> so the comparison is fair.</p>
+<div class="in"><div><label>Hugging Face model id (for vLLM and SGLang)</label><input id="gHF" type="text" value="nvidia/Nemotron-Mini-4B-Instruct"></div>
+<div><label>Ollama model tag</label><input id="gOL" type="text" value="nemotron-mini"></div></div>
+<div id="gOut"></div>
+<h5>Will it fit on your 8 GB GPU?</h5>
+<ul><li>Full precision (what vLLM and SGLang load by default): about <b>2 GB per 1B parameters</b>, plus 1 to 2 GB for the KV cache. A 1.5B model fits easily. A 4B model is about 8 GB, <span class="warn">too big</span> unless you use a quantized version (AWQ or GPTQ) or a lower <code>--max-model-len</code>.</li>
+<li>Ollama downloads 4-bit versions by default: about <b>0.6 GB per 1B parameters</b>. A 4B model is roughly 3 GB, and 7B to 8B models also fit.</li>
+<li><span class="warn">Precision matters.</span> Ollama (4-bit) against vLLM or SGLang (16-bit) is not the same workload: 4-bit reads less memory per token, so Ollama often generates faster on a small GPU. For a strict comparison, run a quantized build in vLLM or SGLang, or say which precision each used.</li>
+<li>Some models are gated on Hugging Face and need a token: add <code>-e HF_TOKEN=your_token</code> to the docker run command. Always check the exact model name on its Hugging Face page.</li></ul>
+</details>
+<div class="layout">
+<section class="card">
+<h3>Workload</h3>
+<form id="runForm">
+<label>Prompt</label><textarea id="prompt">Explain continuous batching in LLM inference in three concise points.</textarea>
+<label>Output token limit</label><input id="tokens" type="number" min="1" max="8192" value="128">
+<label>Requests per engine</label><input id="requests" type="number" min="1" max="10000" value="10">
+<label>Concurrency</label><input id="concurrency" type="number" min="1" max="256" value="1">
+<label>Warmup requests</label><input id="warmups" type="number" min="0" max="100" value="1">
+<label>Timeout (seconds)</label><input id="timeout" type="number" min="5" max="3600" value="180">
+<div class="warnbox" id="warnbox"></div>
+<button id="start" type="submit">Start benchmark</button><button class="secondary" id="stop" type="button">Stop</button>
+</form>
+<p class="muted">Tick "Include" on the engines to compare. They run one after another so they do not fight over the GPU. Stop other engines first on a small GPU.</p>
+</section>
+
+<section class="card">
+<div class="row" style="margin:0"><div><h3>Comparison</h3><div class="muted" id="progress">Latest saved result per engine is kept, so you can run engines one at a time and still compare them here.</div></div>
+<div><button class="small secondary" id="dlJson" disabled>JSON</button> <button class="small secondary" id="dlCsv" disabled>CSV</button></div></div>
+<details class="guide" id="metricGuide"><summary>What do these metrics mean? Why do they matter?</summary>
+<p><b>Quick read:</b> <b>TTFT</b> is how long a user waits before text starts. <b>TPOT</b> is how fast it types after that. <b>Req/s and Out tok/s</b> are how much work the engine gets through. <b>p95 / p99</b> show the slow cases users actually complain about.</p>
+<div class="scroll"><table class="gl"><thead><tr><th>Metric</th><th>What it is</th><th>Why it matters</th><th>Better</th></tr></thead><tbody>
+<tr><td>Success %</td><td>Share of requests that finished without an error.</td><td>A fast engine that fails requests is not useful. Anything below 100 needs a look at the Event log.</td><td class="dir up">Higher</td></tr>
+<tr><td>Req/s</td><td>Completed requests per second over the whole run.</td><td>How many users or calls the engine can serve. Most meaningful when concurrency is above 1.</td><td class="dir up">Higher</td></tr>
+<tr><td>Out tok/s</td><td>Total tokens generated per second across all requests.</td><td>Overall throughput. vLLM and SGLang usually pull ahead of Ollama as concurrency grows, because they batch requests.</td><td class="dir up">Higher</td></tr>
+<tr><td>TTFT</td><td>Time to first token: from sending the request until the first text arrives.</td><td>This is the "feels instant" number for chat. It includes reading the prompt, so long prompts raise it.</td><td class="dir down">Lower</td></tr>
+<tr><td>TPOT</td><td>Time per output token after the first. 1000 / TPOT is tokens per second for one user.</td><td>How fast the answer streams. Around 30 ms or less feels faster than reading speed.</td><td class="dir down">Lower</td></tr>
+<tr><td>ITL</td><td>Inter-token latency: gap between streamed chunks. Approximate here, since servers may batch several tokens per chunk.</td><td>Smoothness. A high p95 against the average means stutter.</td><td class="dir down">Lower, steady</td></tr>
+<tr><td>Latency p50</td><td>Total time to finish a full answer, typical request.</td><td>What a normal user experiences end to end.</td><td class="dir down">Lower</td></tr>
+<tr><td>p95 / p99</td><td>The time that 95% / 99% of requests beat. The slowest 5% / 1% are worse.</td><td>Tail latency. It decides whether a service feels reliable, and what you can promise users.</td><td class="dir down">Lower</td></tr>
+<tr><td>GPU util %</td><td>How busy the GPU was (peak while that engine ran).</td><td>Low utilization with slow results means the bottleneck is elsewhere (CPU, network, scheduling).</td><td class="dir">Context</td></tr>
+<tr><td>VRAM used</td><td>Peak GPU memory in use.</td><td>Sets the largest model and the most users that fit. vLLM and SGLang reserve a fixed share on purpose, so a high number is not waste.</td><td class="dir">Context</td></tr>
+<tr><td>Power / Temp</td><td>Peak GPU power draw and temperature.</td><td>Energy cost. On a laptop, high temperature can throttle the GPU and slow later runs.</td><td class="dir down">Lower</td></tr>
+<tr><td>CPU % / RAM %</td><td>Peak host CPU and memory use.</td><td>Shows overhead outside the GPU, such as the Docker layer or tokenization.</td><td class="dir down">Lower</td></tr>
+</tbody></table></div></details>
+<h4 class="sub">Speed and latency</h4>
+<div class="warnbox" id="fairbox">Engines were benchmarked with different settings (prompt, token limit, requests or concurrency). Rerun them with the same workload for a fair comparison.</div>
+<div class="scroll"><table><thead><tr><th>Engine</th><th>Progress</th><th title="Share of requests that finished without error">Success</th><th title="Completed requests per second over the whole run">Req/s</th><th title="Output tokens generated per second over the whole run">Out tok/s</th><th title="Time to first token, median">TTFT p50</th><th title="Time to first token, 95% of requests are faster">TTFT p95</th><th title="Time to first token, 99% of requests are faster">TTFT p99</th><th title="Time per output token after the first one (lower = faster typing)">TPOT avg</th><th title="Inter-token latency: gap between streamed chunks, 95th percentile (approximate)">ITL p95*</th><th title="End-to-end latency, median">Lat p50</th><th title="End-to-end latency, 95% of requests are faster">Lat p95</th><th title="End-to-end latency, 99% of requests are faster">Lat p99</th></tr></thead><tbody id="results"></tbody></table></div>
+<div class="muted">All times in ms. TPOT = time per output token. *ITL is measured between streamed chunks, so it is approximate when a server batches tokens.</div>
+<h4 class="sub">Resources (peak while that engine ran)</h4>
+<div class="scroll"><table><thead><tr><th>Engine</th><th title="Highest GPU utilization sampled while this engine ran">GPU util %</th><th title="Highest GPU memory in use while this engine ran">VRAM used (MB)</th><th title="Highest GPU power draw sampled">Power (W)</th><th title="Highest GPU temperature sampled">Temp (C)</th><th title="Highest host CPU use sampled">CPU %</th><th title="Highest host RAM use sampled">RAM %</th></tr></thead><tbody id="resources"></tbody></table></div>
+<div class="charts" id="charts"></div>
+<h3 style="margin-top:18px">Host</h3><div class="muted" id="host">Waiting for telemetry...</div>
+<h3 style="margin-top:18px">Event log</h3><div class="log" id="log"></div>
+</section></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const NAMES=['ollama','vllm','sglang','llm-d'], LABEL={ollama:'Ollama',vllm:'vLLM',sglang:'SGLang','llm-d':'llm-d'};
+const BADGE={connected:'Connected',model_missing:'Model not found',failed:'Failed',disabled:'Disabled',checking:'Checking'};
+let state={}, results={}, ws, running=false, lastWorkload=null;
+
+function log(s){const el=$('log');el.textContent=new Date().toLocaleTimeString()+'  '+s+'\n'+el.textContent;}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const INFO={
+ ollama:{what:'Easy local model runner. One install, it downloads and manages models for you (quantized GGUF files).',best:'Single user on a laptop or desktop. Fastest to set up.',model:'Serves every model you have pulled. Switch any time from the Model list (see <code>ollama list</code>; add more with <code>ollama pull name</code>).'},
+ vllm:{what:'High-throughput inference server built for many users at once. Uses PagedAttention and continuous batching to keep the GPU busy.',best:'Production APIs with many concurrent requests.',model:'Serves ONE model, chosen when the container starts (<code>--model</code>). To change it, restart the container with a different model, then press Check connections.'},
+ sglang:{what:'Fast serving engine with smart scheduling and prefix caching (RadixAttention). Strong for shared prompts, multi-turn chat and structured output.',best:'Chat and agent workloads that reuse prompt prefixes.',model:'Serves ONE model, chosen at launch (<code>--model-path</code>). To change it, restart the container with another model.'},
+ 'llm-d':{what:'Kubernetes-native distributed inference stack. It is not a model server by itself: it sits on top of vLLM and adds smart routing (cache and load aware), split prefill and decode, and autoscaling.',best:'Large multi-GPU or multi-node clusters.',model:'Needs a Kubernetes cluster with GPU nodes and a running llm-d gateway. <b>Optional. You can skip it on a single laptop.</b>'}
+};
+const infoOpen={};
+function modelField(n,s){
+ const list=s.models||[];
+ if(!list.length||s.state==='failed')return `<input type="text" data-f="model" value="${esc(s.model)}">`;
+ const cur=s.model, opts=list.map(m=>`<option value="${esc(m)}" ${m===cur?'selected':''}>${esc(m)}</option>`);
+ if(!list.includes(cur))opts.unshift(`<option value="${esc(cur)}" selected>${esc(cur)} (not served)</option>`);
+ opts.push('<option value="__custom">Type another name...</option>');
+ return `<select data-f="modelsel">${opts.join('')}</select>`;
+}
+function engineCard(n){
+ const s=state[n]||{state:'checking'}; const badge=s.state;
+ let el=document.querySelector(`[data-engine="${n}"]`);
+ if(!el){el=document.createElement('div');el.className='card engine';el.dataset.engine=n;el.style.setProperty('--c',`var(--c-${n})`);$('engines').appendChild(el);}
+ const ae=document.activeElement;
+ if(el.contains(ae)&&((ae.tagName==='INPUT'&&ae.type==='text')||ae.tagName==='SELECT'))return;
+ const i=INFO[n];
+ const note=(n==='llm-d'&&!s.enabled)?'<span style="color:#94a3b8">Optional. Needs Kubernetes + GPU.</span>':(esc(s.error||'')+(s.state==='connected'&&s.latency_ms!=null?'<span style="color:var(--ok)">Reachable in '+s.latency_ms+' ms</span>':''));
+ el.innerHTML=`<div class="top"><span class="name">${LABEL[n]}<button class="info-btn" data-info title="What is ${LABEL[n]}?">i</button></span><span class="badge b-${badge}">${BADGE[badge]||badge}</span></div>
+ ${infoOpen[n]?`<div class="infotext"><b>What it is:</b> ${i.what}<br><b>Best for:</b> ${i.best}<br><b>Models:</b> ${i.model}</div>`:''}
+ <div class="kv">URL <input type="text" data-f="base_url" value="${esc(s.base_url)}"></div>
+ <div class="kv">Model ${modelField(n,s)}</div>
+ <div class="err">${note}</div>
+ <div class="row"><label><input type="checkbox" data-f="enabled" ${s.enabled?'checked':''}> Include in run</label><button class="small secondary" data-save>Save</button></div>`;
+ el.querySelector('[data-save]').onclick=()=>saveEngine(n,el);
+ el.querySelector('[data-f=enabled]').onchange=e=>patch(n,{enabled:e.target.checked});
+ el.querySelector('[data-info]').onclick=()=>{infoOpen[n]=!infoOpen[n];el.querySelector('.infotext')?.remove();engineCard(n);};
+ const sel=el.querySelector('[data-f=modelsel]');
+ if(sel)sel.onchange=()=>{
+  if(sel.value==='__custom'){sel.outerHTML=`<input type="text" data-f="model" value="${esc(s.model)}">`;el.querySelector('[data-f=model]').focus();return;}
+  patch(n,{model:sel.value});log(LABEL[n]+' model set to '+sel.value);};
+}
+async function patch(n,body){await fetch('/api/platforms/'+n,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});await refreshStatus();}
+async function saveEngine(n,el){
+ const body={base_url:el.querySelector('[data-f=base_url]').value.trim(),model:(el.querySelector('[data-f=model]')||el.querySelector('[data-f=modelsel]')).value.trim()};
+ await patch(n,body);log(LABEL[n]+' settings saved');
+}
+async function refreshStatus(){
+ try{const list=await(await fetch('/api/status')).json();list.forEach(s=>state[s.name]=s);}
+ catch(e){NAMES.forEach(n=>state[n]={...(state[n]||{}),state:'failed',error:'Dashboard backend unreachable'});}
+ NAMES.forEach(engineCard);updateWarn();
+}
+function updateWarn(){
+ const bad=NAMES.filter(n=>state[n]&&state[n].enabled&&state[n].state!=='connected');
+ const box=$('warnbox');
+ if(bad.length){box.style.display='block';box.textContent='Not ready: '+bad.map(n=>LABEL[n]+' ('+(state[n].error||state[n].state)+')').join('; ')+'. These will show errors if included.';}
+ else box.style.display='none';
+}
+
+const COLS=[['success_rate_pct',0],['requests_per_second',0],['output_tokens_per_second',0],['ttft_ms_p50',1],['ttft_ms_p95',1],['ttft_ms_p99',1],['tpot_ms_avg',1],['itl_ms_p95',1],['latency_ms_p50',1],['latency_ms_p95',1],['latency_ms_p99',1]];
+const RCOLS=[['gpu_util_percent',1],['vram_used_mb',1],['power_w',1],['temperature_c',1],['cpu_percent',1],['memory_percent',1]];
+function best(get,lowerIsBetter,list){
+ const vals=list.map(n=>[n,get(n)]).filter(([_,v])=>v!=null);
+ if(vals.length<2||new Set(vals.map(v=>v[1])).size<2)return null;
+ return vals.reduce((a,b)=>((lowerIsBetter?b[1]<a[1]:b[1]>a[1])?b:a))[0];
+}
+const fmt=v=>v==null?'-':v;
+function render(){
+ const present=NAMES.filter(n=>results[n]);
+ const done=present.filter(n=>results[n].summary&&results[n].summary.completed>0);
+ const sm=(n,k)=>results[n].summary?results[n].summary[k]:null;
+ const bests=COLS.map(([k,low])=>best(n=>sm(n,k),low,done));
+ $('results').innerHTML=present.map(n=>{const r=results[n];
+  const cells=COLS.map(([k],i)=>`<td class="${bests[i]===n?'best':''}">${fmt(sm(n,k))}</td>`).join('');
+  return `<tr><td><span class="dot" style="--c:var(--c-${n})"></span>${LABEL[n]}<div class="sub2">${esc(r.model||'')}${r.savedAt?' · '+new Date(r.savedAt).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):''}</div></td><td>${r.progress||0}/${r.target||0}<div class="bar"><i style="width:${Math.min(100,100*(r.progress||0)/(r.target||1))}%"></i></div></td>${cells}</tr>`;}).join('');
+ const rb=RCOLS.map(([k,low])=>best(n=>(results[n].resources||{})[k],low,present));
+ $('resources').innerHTML=present.map(n=>{const rs=results[n].resources||{};
+  return `<tr><td><span class="dot" style="--c:var(--c-${n})"></span>${LABEL[n]}</td>`+RCOLS.map(([k],i)=>`<td class="${rb[i]===n?'best':''}">${fmt(rs[k])}</td>`).join('')+'</tr>';}).join('');
+ const defs=[['output_tokens_per_second','Output tokens/sec','higher is better'],['requests_per_second','Requests/sec','higher is better'],
+  ['ttft_ms_p50','TTFT p50 (ms)','lower is better'],['tpot_ms_avg','TPOT avg (ms)','lower is better'],
+  ['latency_ms_p95','Latency p95 (ms)','lower is better'],['itl_ms_p95','ITL p95 (ms)','lower is better']];
+ const chartDefs=defs.map(([k,t,h])=>[t,h,n=>sm(n,k)]);
+ chartDefs.push(['VRAM used (MB)','lower is better',n=>(results[n].resources||{}).vram_used_mb]);
+ $('charts').innerHTML=done.length?chartDefs.map(([t,h,get])=>{
+   const names=done.filter(n=>get(n)!=null);if(!names.length)return '';
+   const max=Math.max(...names.map(n=>get(n)))||1;
+   return `<div class="chart"><h4>${t} <span class="hint">${h}</span></h4>`+names.map(n=>{const v=get(n);
+    return `<div class="bar-row"><span>${LABEL[n]}</span><div class="track"><i style="--c:var(--c-${n});width:${100*v/max}%"></i></div><span>${v}</span></div>`;}).join('')+'</div>';}).join(''):'';
+ checkFairness();
+ const any=Object.keys(results).length>0;$('dlJson').disabled=$('dlCsv').disabled=!any;
+}
+function workloadKey(w){return w?[w.max_tokens,w.requests,w.concurrency,(w.prompt||'').trim()].join('|'):'';}
+function checkFairness(){
+ const keys=NAMES.filter(n=>results[n]&&results[n].workload).map(n=>workloadKey(results[n].workload));
+ const box=$('fairbox');box.style.display=new Set(keys).size>1?'block':'none';
+}
+async function loadSaved(){
+ try{const saved=await(await fetch('/api/results')).json();
+  Object.entries(saved).forEach(([n,r])=>{if(results[n])return;const s=r.summary;
+   results[n]={model:r.model,summary:s,resources:r.resources_peak,progress:(s.completed||0)+(s.failed||0),target:(s.completed||0)+(s.failed||0),savedAt:r.created_at,workload:r.workload};});
+  render();
+ }catch(e){}
+}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();}
+$('dlJson').onclick=()=>download('benchmark-results.json',JSON.stringify(results,null,2),'application/json');
+$('dlCsv').onclick=()=>{const keys=['success_rate_pct','requests_per_second','output_tokens_per_second','ttft_ms_p50','ttft_ms_p95','ttft_ms_p99','tpot_ms_avg','itl_ms_p95','latency_ms_p50','latency_ms_p95','latency_ms_p99','completed','failed'];const rk=['gpu_util_percent','vram_used_mb','power_w','temperature_c','cpu_percent','memory_percent'];
+ const rows=[['engine','model',...keys,...rk.map(k=>'peak_'+k)].join(',')].concat(Object.entries(results).map(([n,r])=>[n,r.model||'',...keys.map(k=>(r.summary||{})[k]??''),...rk.map(k=>(r.resources||{})[k]??'')].join(',')));download('benchmark-results.csv',rows.join('\n'),'text/csv');};
+
+function updateHost(h){if(!h)return;const g=h.gpu;
+ $('host').textContent=`CPU ${h.cpu_percent}%  |  RAM ${h.memory_percent}%  |  GPU `+(g?`${g.utilization_percent}%, VRAM ${g.memory_used_mb}/${g.memory_total_mb} MB, ${g.temperature_c} C`:'not detected (nvidia-smi unavailable)');}
+
+function connect(){
+ ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws`);
+ ws.onopen=()=>{$('status').textContent='Backend live';$('status').style.color='var(--ok)';};
+ ws.onclose=()=>{$('status').textContent='Reconnecting...';$('status').style.color='var(--warn)';setTimeout(connect,1500);};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);
+  if(m.type==='connected')updateHost(m.host);
+  if(m.type==='run_started'){m.platforms.forEach(n=>delete results[n]);render();running=true;log('Run started: '+m.platforms.map(n=>LABEL[n]).join(', '));$('progress').textContent='Running: '+m.platforms.map(n=>LABEL[n]).join(', ');}
+  if(m.type==='sample'){results[m.platform]={...(results[m.platform]||{}),summary:m.summary,progress:m.progress,target:m.target,resources:m.resources};
+   if(m.sample&&!m.sample.success&&!(results[m.platform]||{}).errLogged){results[m.platform].errLogged=true;log(LABEL[m.platform]+' error: '+m.sample.error);}
+   render();updateHost(m.host);}
+  if(m.type==='platform_complete'){const s=m.result.summary;results[m.platform]={model:m.result.model,summary:s,resources:m.result.resources_peak,savedAt:new Date().toISOString(),workload:lastWorkload,progress:s.completed+s.failed,target:s.completed+s.failed};
+   log(LABEL[m.platform]+' done: '+s.completed+' ok, '+s.failed+' failed');render();}
+  if(m.type==='run_complete'){running=false;log('Run complete');$('progress').textContent='Benchmark complete. Green = best in column.';refreshStatus();}
+  if(m.type==='run_error'){running=false;log('ERROR: '+m.error);$('progress').textContent='Run failed: '+m.error;}
+ };
+}
+$('runForm').onsubmit=async e=>{e.preventDefault();
+ const platforms=NAMES.filter(n=>state[n]&&state[n].enabled);
+ if(!platforms.length){alert('Tick "Include in run" on at least one engine.');return;}
+ $('start').disabled=true;
+ lastWorkload={max_tokens:+$('tokens').value,requests:+$('requests').value,concurrency:+$('concurrency').value,prompt:$('prompt').value};
+ const body={platforms,prompt:$('prompt').value,max_tokens:+$('tokens').value,requests:+$('requests').value,concurrency:+$('concurrency').value,warmup_requests:+$('warmups').value,timeout_seconds:+$('timeout').value,stream:true};
+ try{const r=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.detail||'Unable to start');log(d.message);}
+ catch(err){log(err.message);alert(err.message);}finally{$('start').disabled=false;}};
+$('stop').onclick=async()=>{await fetch('/api/stop',{method:'POST'});log('Stop requested');};
+$('recheck').onclick=refreshStatus;
+NAMES.forEach(n=>state[n]={state:'checking',enabled:false});NAMES.forEach(engineCard);
+
+const slug=t=>(t||'model').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'model';
+function cmdBlock(t){return `<div class="cmd"><button class="small secondary" data-copy>Copy</button>${esc(t)}</div>`;}
+function renderGuide(){
+ const hf=$('gHF').value.trim()||'org/model-name', ol=$('gOL').value.trim()||'model-tag', sl=slug(hf);
+ $('gOut').innerHTML=
+ '<h5>Ollama</h5>'+cmdBlock(`ollama pull ${ol}`)+'<p>Then press Check connections and pick it in the Ollama Model list.</p>'+
+ '<h5>vLLM</h5><p>One model per container. Stop the old one (it also holds port 8000), then start the new one:</p>'+
+ cmdBlock('docker rm -f vllm-qwen')+
+ cmdBlock(`docker run -d --name vllm-${sl} --gpus all --ipc=host -p 8000:8000 -v hf-cache:/root/.cache/huggingface vllm/vllm-openai:v0.33.0 --model ${hf} --gpu-memory-utilization 0.8 --max-model-len 4096`)+
+ `<p>Watch it load with <code>docker logs -f vllm-${esc(sl)}</code> until you see "Application startup complete". If the logs ask for custom code, add <code>--trust-remote-code</code>. Then type <code>${esc(hf)}</code> in the vLLM Model box, press Save and Check connections.</p>`+
+ '<h5>SGLang</h5>'+cmdBlock('docker rm -f sglang-qwen')+
+ cmdBlock(`docker run -d --name sglang-${sl} --gpus all --ipc=host -p 30000:30000 -v hf-cache:/root/.cache/huggingface lmsysorg/sglang:latest python3 -m sglang.launch_server --model-path ${hf} --host 0.0.0.0 --port 30000 --mem-fraction-static 0.8`)+
+ `<p>Wait for the ready message in <code>docker logs -f sglang-${esc(sl)}</code>, then set the SGLang Model box to <code>${esc(hf)}</code>, press Save and Check connections.</p>`+
+ '<p>If you started your current containers with extra options, keep those same options in these commands.</p>';
+ document.querySelectorAll('#gOut [data-copy]').forEach(b=>b.onclick=()=>{const t=b.parentElement.textContent.replace(/^Copy/,'');
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200);}).catch(()=>{b.textContent='Select + Ctrl+C';});});
+}
+$('gHF').oninput=renderGuide;$('gOL').oninput=renderGuide;renderGuide();
+connect();refreshStatus();loadSaved();
+setInterval(()=>{if(!running)refreshStatus();},5000);
+setInterval(async()=>{try{updateHost(await(await fetch('/api/host')).json())}catch(e){}},3000);
+</script></body></html>

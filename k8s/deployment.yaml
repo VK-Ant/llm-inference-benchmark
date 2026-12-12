@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-inference-benchmark
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-inference-benchmark
+  template:
+    metadata:
+      labels:
+        app: llm-inference-benchmark
+    spec:
+      containers:
+        - name: dashboard
+          image: llm-inference-benchmark:0.2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-inference-benchmark
+spec:
+  selector:
+    app: llm-inference-benchmark
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+  type: ClusterIP

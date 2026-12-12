@@ -1,0 +1,29 @@
+# Copy to config/platforms.yaml and adjust endpoints/model names.
+# Native run: localhost works as is.
+# Native Windows run: use localhost. Dashboard-in-Docker: use host.docker.internal for host services.
+platforms:
+  ollama:
+    enabled: true
+    base_url: http://localhost:11434
+    model: qwen2.5:1.5b
+    api_key: ""
+    kind: openai_compatible
+  vllm:
+    enabled: true
+    base_url: http://localhost:8000
+    model: Qwen/Qwen2.5-1.5B-Instruct
+    api_key: ""
+    kind: openai_compatible
+  sglang:
+    enabled: true
+    base_url: http://localhost:30000
+    model: Qwen/Qwen2.5-1.5B-Instruct
+    api_key: ""
+    kind: openai_compatible
+  llm-d:
+    enabled: false
+    # Set this to the reachable llm-d Gateway/Router OpenAI-compatible endpoint.
+    base_url: http://localhost:8081
+    model: Qwen/Qwen2.5-1.5B-Instruct
+    api_key: ""
+    kind: openai_compatible

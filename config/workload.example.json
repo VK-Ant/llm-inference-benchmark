@@ -1,0 +1,8 @@
+{
+  "prompt": "Explain how continuous batching improves LLM inference serving in three concise points.",
+  "max_tokens": 128,
+  "requests": 10,
+  "concurrency": 1,
+  "warmup_requests": 1,
+  "timeout_seconds": 180
+}
